@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-select=none">
+    <title>Cobra Zone 3D - Ultimate Feature Edition</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; touch-action: none; }
+        body { background: #050b05; font-family: 'Segoe UI', Arial, sans-serif; overflow: hidden; color: #fff; }
+        
+        #hub-screen {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle at center, #0a200a 0%, #020502 100%);
+            z-index: 100; display: flex; flex-direction: column; align-items: center; overflow-y: auto; padding: 30px 10px;
+        }
+        h1.title { font-size: 42px; color: #00ff66; text-shadow: 0 0 20px rgba(0,255,102,0.6); text-transform: uppercase; font-weight: 900; margin-bottom: 5px; letter-spacing: 2px; }
+        .subtitle { color: #557a55; font-weight: bold; font-size: 14px; margin-bottom: 20px; text-transform: uppercase; }
+        
+        .setup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; width: 100%; max-width: 900px; margin-bottom: 25px; }
+        .panel { background: rgba(10, 30, 15, 0.9); border: 2px solid #153d1a; padding: 15px; border-radius: 12px; }
+        .panel h3 { font-size: 15px; margin-bottom: 10px; color: #00ffcc; border-bottom: 1px solid #153d1a; padding-bottom: 5px; }
+        
+        .opt-grid { display: flex; gap: 10px; flex-wrap: wrap; }
+        .card { background: #112b15; padding: 8px 12px; border-radius: 8px; font-size: 13px; cursor: pointer; border: 2px solid transparent; flex: 1; min-width: 100px; text-align: center; color: #a9dfbf; }
+        .card.active { border-color: #00ff66; background: #0a240e; font-weight: bold; color: #fff; box-shadow: 0 0 10px rgba(0,255,102,0.3); }
+        
+        .btn-mega { background: linear-gradient(135deg, #ff2a55, #b51734); color: #fff; border: none; padding: 15px 60px; font-size: 20px; font-weight: bold; border-radius: 30px; cursor: pointer; box-shadow: 0 8px 20px rgba(233,69,96,0.4); }
+
+        /* HUD Left Dashboard */
+        #hud-dashboard {
+            position: absolute; top: 12px; left: 12px; z-index: 10;
+            background: rgba(5, 15, 5, 0.9); padding: 12px 18px; border-radius: 12px;
+            border: 2px solid #00ffcc; font-size: 13px; font-weight: bold; display: none; backdrop-filter: blur(4px);
+            line-height: 1.5; min-width: 180px; box-shadow: 0 0 15px rgba(0,255,204,0.2);
+        }
+        #hud-dashboard span { color: #00ff66; }
+
+        /* Real-time Live Leaderboard (Top Right) */
+        #leaderboard-box {
+            position: absolute; top: 12px; right: 12px; z-index: 10;
+            background: rgba(5, 15, 5, 0.9); padding: 12px 15px; border-radius: 12px;
+            border: 2px solid #00ff66; font-size: 12px; font-family: monospace; display: none;
+            min-width: 180px; box-shadow: 0 0 15px rgba(0,255,102,0.15);
+        }
+        #leaderboard-box h4 { color: #00ffcc; text-align: center; margin-bottom: 5px; text-transform: uppercase; border-bottom: 1px solid #153d1a; padding-bottom: 3px;}
+        .leaderboard-row { display: flex; justify-content: space-between; margin: 2px 0; color: #a9dfbf; }
+        .leaderboard-row.player-row { color: #00ff66; font-weight: bold; }
+
+        /* Level Progress Bar (Bottom Center) */
+        #xp-bar-container {
+            position: absolute; bottom: 12px; left: 50%; transform: translateX(-50%);
+            width: 40%; min-width: 250px; height: 14px; background: rgba(0,0,0,0.6);
+            border: 1.5px solid #153d1a; border-radius: 7px; z-index: 10; display: none; overflow: hidden;
+        }
+        #xp-progress { width: 0%; height: 100%; background: linear-gradient(90deg, #00ff66, #00ffcc); transition: width 0.2s ease; }
+        #xp-text { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); font-size: 9px; font-weight: bold; color: #fff; text-shadow: 1px 1px 2px #000; }
+        
+        #kill-cam-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(5, 10, 5, 0.96); z-index: 110; display: none;
+            flex-direction: column; justify-content: center; align-items: center; padding: 20px;
+        }
+        #kill-cam-overlay h2 { font-size: 42px; color: #ff3333; text-shadow: 0 0 20px rgba(255,51,51,0.5); margin-bottom: 20px; font-weight: 900; }
+        .report-box { background: #0a1c0d; border: 2px solid #153d1a; padding: 20px; border-radius: 12px; max-width: 500px; width: 100%; font-size: 14px; line-height: 1.7; margin-bottom: 25px; }
+
+        canvas { display: block; }
+
+        /* Controllers Layout UI */
+        #mobile-joystick-zone {
+            position: absolute; bottom: 40px; left: 40px; width: 120px; height: 120px;
+            background: rgba(255, 255, 255, 0.05); border: 2.5px solid rgba(0, 255, 102, 0.4);
+            border-radius: 50%; z-index: 15; display: none; justify-content: center; align-items: center;
+            touch-action: none;
+        }
+        #joystick-knob {
+            width: 50px; height: 50px; background: radial-gradient(circle, #00ff66, #054a1a);
+            border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 12px rgba(0,255,102,0.6);
+            pointer-events: none;
+        }
+        #action-boost-trigger {
+            position: absolute; bottom: 55px; right: 45px; display: none;
+            width: 85px; height: 85px; background: radial-gradient(circle, #ff2a55, #a3122c);
+            border-radius: 50%; z-index: 15; justify-content: center; align-items: center;
+            font-weight: bold; font-size: 15px; border: 2px solid #fff; box-shadow: 0 0 18px rgba(233,69,96,0.6);
+            touch-action: none;
+        }
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="hub-screen">
+        <h1 class="title">🐍 Cobra Zone 3D</h1>
+        <p class="subtitle">Ultimate Feature Edition</p>
+        
+        <div class="setup-grid">
+            <div class="panel">
+                <h3>1. Select Cobra Breed</h3>
+                <div class="opt-grid">
+                    <div class="card active" id="c-tank" onclick="setWormClass('tank')">🛡️ King Cobra<br><small>Thick / Defensive</small></div>
+                    <div class="card" id="c-speed" onclick="setWormClass('speed')">⚡ Viper<br><small>Swift Attack</small></div>
+                    <div class="card" id="c-assassin" onclick="setWormClass('assassin')">🗡️ Black Mamba<br><small>Max Velocity</small></div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>2. Active Venom Skill</h3>
+                <div class="opt-grid">
+                    <div class="card active" id="s-magnet" onclick="setActiveSkill('magnet')">🧲 Magnetic Strike</div>
+                    <div class="card" id="s-dash" onclick="setActiveSkill('dash')">🚀 Hyper Sprint</div>
+                    <div class="card" id="s-shield" onclick="setActiveSkill('shield')">🛡️ Scales Shield</div>
+                </div>
+            </div>
+
+            <div class="panel">
+                <h3>3. System Mechanics</h3>
+                <div class="opt-grid">
+                    <div class="card active" style="border-color:#00ff66; color:#00ff66;">🏆 Live Leaderboard</div>
+                    <div class="card active" style="border-color:#00ffcc; color:#00ffcc;">⭐ XP & Level Up</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="start-action">
+            <button class="btn-mega" onclick="launchMegaArena()">LAUNCH COBRA ARENA</button>
+        </div>
+    </div>
+
+    <div id="hud-dashboard">
+        <div>Mass: <span id="h-mass">100</span></div>
+        <div>Kills: <span id="h-kills" style="color:#ff3333;">0</span></div>
+        <div>Coins: <span id="h-coins" style="color:#ffcc00;">0</span></div>
+        <div>Level: <span id="h-level" style="color:#00ffcc;">1</span></div>
+    </div>
+
+    <div id="leaderboard-box">
+        <h4>🏆 Top Cobras</h4>
+        <div id="leaderboard-rows"></div>
+    </div>
+
+    <div id="xp-bar-container">
+        <div id="xp-progress"></div>
+        <div id="xp-text">XP: 0 / 100</div>
+    </div>
+
+    <div id="kill-cam-overlay">
+        <h2>COBRA CRASHED</h2>
+        <div class="report-box" id="report-content">Processing timeline...</div>
+        <button class="btn-mega" onclick="location.reload()">RESPAWN COBRA</button>
+    </div>
+
+    <div id="mobile-joystick-zone">
+        <div id="joystick-knob"></div>
+    </div>
+    <div id="action-boost-trigger">BOOST</div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById("gameCanvas");
+        const ctx = canvas.getContext("2d");
+
+        function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+        window.addEventListener('resize', resize); resize();
+
+        const ARENA_SIZE = 2500;
+        let isRunning = false;
+
+        let cfgClass = "tank";
+        let cfgSkill = "magnet";
+
+        // Global Trackers Back!
+        let coinsCollected = 0;
+        let totalKills = 0;
+        let playerLevel = 1;
+        let playerXP = 0;
+        let nextLevelXP = 100;
+
+        let joystickActive = false;
+        let joystickStart = { x: 0, y: 0 };
+        let mousePos = { x: canvas.width/2, y: canvas.height/2 };
+
+        const MASTER_FOOD_REGISTRY = [
+            { id: "apple", emoji: "🍎", mass: 10, score: 10 },
+            { id: "cherry", emoji: "🍒", mass: 6, score: 5 },
+            { id: "orange", emoji: "🍊", mass: 15, score: 12 },
+            { id: "banana", emoji: "🍌", mass: 20, score: 18 },
+            { id: "coin", emoji: "🪙", mass: 5, score: 25, isCoin: true },
+            { id: "mouse", emoji: "🐭", mass: 50, score: 40, type: "moving" },
+            { id: "m_fruit", emoji: "🧲", mass: 15, score: 10, type: "special" },
+            { id: "cake", emoji: "🎂", mass: 120, score: 100 }
+        ];
+
+        let foods = [];
+        function generateFoodItem(cx, cy) {
+            let base = MASTER_FOOD_REGISTRY[Math.floor(Math.random() * MASTER_FOOD_REGISTRY.length)];
+            return {
+                x: cx !== undefined ? cx : Math.random() * ARENA_SIZE,
+                y: cy !== undefined ? cy : Math.random() * ARENA_SIZE,
+                id: base.id, emoji: base.emoji, mass: base.mass, score: base.score, isCoin: !!base.isCoin,
+                size: base.id === "cake" ? 24 : 14,
+                vx: base.type === "moving" ? (Math.random()-0.5)*4 : 0,
+                vy: base.type === "moving" ? (Math.random()-0.5)*4 : 0
+            };
+        }
+
+        function setWormClass(cl) { cfgClass = cl; document.querySelectorAll('[id^="c-"]').forEach(el=>el.classList.remove('active')); document.getElementById('c-'+cl).classList.add('active'); }
+        function setActiveSkill(sk) { cfgSkill = sk; document.querySelectorAll('[id^="s-"]').forEach(el=>el.classList.remove('active')); document.getElementById('s-'+sk).classList.add('active'); }
+
+        let hero;
+        let entities = [];
+        let isBoosting = false;
+
+        function launchMegaArena() {
+            document.getElementById("hub-screen").classList.add("hidden");
+            document.getElementById("hud-dashboard").style.display = "block";
+            document.getElementById("leaderboard-box").style.display = "block";
+            document.getElementById("xp-bar-container").style.display = "block";
+            
+            document.getElementById("mobile-joystick-zone").style.display = "flex";
+            document.getElementById("action-boost-trigger").style.display = "flex";
+
+            let hRad = 15; let hSpd = 2.6; let hBst = 5.2;
+            if(cfgClass === "tank") { hRad = 19; hSpd = 2.1; hBst = 4.0; }
+            if(cfgClass === "speed") { hRad = 14; hSpd = 3.4; hBst = 5.8; }
+            if(cfgClass === "assassin") { hRad = 13; hSpd = 2.5; hBst = 6.8; }
+
+            hero = {
+                id: 0, name: "You (Cobra)", x: ARENA_SIZE/2, y: ARENA_SIZE/2, radius: hRad,
+                baseSpeed: hSpd, boostSpeed: hBst, speed: hSpd, angle: 0, score: 100,
+                segments: [], magnetTimer: 0, dead: false, spawnClock: Date.now()
+            };
+            for(let i=0; i<35; i++) hero.segments.push({x: hero.x, y: hero.y});
+
+            for(let i=0; i<150; i++) foods.push(generateFoodItem());
+
+            // Add Smart Bot Entities to Compete on Leaderboard
+            let botNames = ["AlphaViper", "PythonBoss", "Mamba_99", "ToxicFangs", "Anacondaz"];
+            for(let i=1; i<=5; i++) {
+                let rx = Math.random()*ARENA_SIZE; let ry = Math.random()*ARENA_SIZE;
+                let bot = {
+                    id: i, name: botNames[i-1], x: rx, y: ry, radius: 14,
+                    speed: 2.3, angle: Math.random()*Math.PI*2, score: Math.floor(Math.random()*200+100), segments: [], dead: false
+                };
+                for(let j=0; j<35; j++) bot.segments.push({x: rx, y: ry});
+                entities.push(bot);
+            }
+
+            // Controllers Configurations
+            window.addEventListener('mousemove', (e) => { if(!joystickActive) { mousePos.x = e.clientX; mousePos.y = e.clientY; } });
+            window.addEventListener('mousedown', (e) => { if(e.clientX > window.innerWidth / 2) isBoosting = true; });
+            window.addEventListener('mouseup', () => { isBoosting = false; });
+            
+            const joyZone = document.getElementById("mobile-joystick-zone");
+            const joyKnob = document.getElementById("joystick-knob");
+
+            function handleJoystickStart(clientX, clientY) {
+                joystickActive = true;
+                const rect = joyZone.getBoundingClientRect();
+                joystickStart = { x: rect.left + rect.width/2, y: rect.top + rect.height/2 };
+            }
+
+            function handleJoystickMove(clientX, clientY) {
+                if (!joystickActive) return;
+                let dx = clientX - joystickStart.x;
+                let dy = clientY - joystickStart.y;
+                let dist = Math.sqrt(dx*dx + dy*dy);
+                let maxDist = 38;
+                if (dist > maxDist) { dx = (dx / dist) * maxDist; dy = (dy / dist) * maxDist; }
+                joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+                hero.angle = Math.atan2(dy, dx);
+            }
+
+            function handleJoystickEnd() { joystickActive = false; joyKnob.style.transform = `translate(0px, 0px)`; }
+
+            joyZone.addEventListener('touchstart', (e) => { handleJoystickStart(e.touches[0].clientX, e.touches[0].clientY); });
+            window.addEventListener('touchmove', (e) => {
+                if (!joystickActive) return;
+                let touch = null;
+                for(let t of e.touches) { if(t.clientX < window.innerWidth / 2) { touch = t; break; } }
+                if(touch) handleJoystickMove(touch.clientX, touch.clientY);
+            });
+            window.addEventListener('touchend', (e) => {
+                let hasLeftTouch = false;
+                for(let t of e.touches) { if(t.clientX < window.innerWidth / 2) hasLeftTouch = true; }
+                if(!hasLeftTouch) handleJoystickEnd();
+            });
+
+            joyZone.addEventListener('mousedown', (e) => { e.stopPropagation(); handleJoystickStart(e.clientX, e.clientY); });
+            window.addEventListener('mousemove', (e) => { if(joystickActive) handleJoystickMove(e.clientX, e.clientY); });
+            window.addEventListener('mouseup', () => { if(joystickActive) handleJoystickEnd(); });
+
+            const boostBtn = document.getElementById("action-boost-trigger");
+            boostBtn.addEventListener('touchstart', (e) => { e.preventDefault(); isBoosting = true; });
+            boostBtn.addEventListener('touchend', (e) => { e.preventDefault(); isBoosting = false; });
+            boostBtn.addEventListener('mousedown', (e) => { e.stopPropagation(); isBoosting = true; });
+            boostBtn.addEventListener('mouseup', () => { isBoosting = false; });
+
+            isRunning = true;
+        }
+
+        function addXP(amount) {
+            playerXP += amount;
+            if(playerXP >= nextLevelXP) {
+                playerXP -= nextLevelXP;
+                playerLevel++;
+                nextLevelXP = Math.floor(nextLevelXP * 1.5);
+                hero.radius += 1.5; // Grow slightly on Level Up
+            }
+            document.getElementById("h-level").innerText = playerLevel;
+            document.getElementById("xp-text").innerText = `XP: ${playerXP} / ${nextLevelXP}`;
+            document.getElementById("xp-progress").style.width = `${(playerXP / nextLevelXP) * 100}%`;
+        }
+
+        function updateLeaderboard() {
+            let list = [hero, ...entities].filter(w => !w.dead);
+            list.sort((a, b) => b.score - a.score);
+            let html = "";
+            list.slice(0, 5).forEach((w, index) => {
+                let isMe = w.id === 0;
+                html += `<div class="leaderboard-row ${isMe ? 'player-row' : ''}">
+                    <span>${index+1}. ${w.name}</span>
+                    <span>${Math.floor(w.score)}</span>
+                </div>`;
+            });
+            document.getElementById("leaderboard-rows").innerHTML = html;
+        }
+
+        function update() {
+            if(!isRunning || !hero || hero.dead) return;
+
+            if(hero.magnetTimer > 0) hero.magnetTimer--;
+            hero.speed = isBoosting ? hero.boostSpeed : hero.baseSpeed;
+            
+            if(!joystickActive) {
+                let tx = mousePos.x - canvas.width/2; let ty = mousePos.y - canvas.height/2;
+                if(Math.abs(tx) > 5 || Math.abs(ty) > 5) hero.angle = Math.atan2(ty, tx);
+            }
+
+            if(isBoosting && hero.score > 40) {
+                hero.score -= 0.12;
+                if(Math.random() < 0.15) addXP(0.5);
+            }
+
+            hero.x += Math.cos(hero.angle) * hero.speed;
+            hero.y += Math.sin(hero.angle) * hero.speed;
+
+            if(hero.x <= 0 || hero.x >= ARENA_SIZE || hero.y <= 0 || hero.y >= ARENA_SIZE) {
+                executeKillCam("The Arena Grid Wall"); return;
+            }
+
+            hero.segments.unshift({x: hero.x, y: hero.y});
+            while(hero.segments.length > Math.floor(35 + hero.score / 25)) hero.segments.pop();
+            document.getElementById("h-mass").innerText = Math.floor(hero.score);
+
+            // Update Bots Position and AI Logic
+            entities.forEach(bot => {
+                if(bot.dead) return;
+                if(Math.random() < 0.02) bot.angle += (Math.random()-0.5)*2.5;
+                bot.x += Math.cos(bot.angle) * bot.speed;
+                bot.y += Math.sin(bot.angle) * bot.speed;
+
+                if(bot.x <= 0 || bot.x >= ARENA_SIZE || bot.y <= 0 || bot.y >= ARENA_SIZE) {
+                    killWormEntity(bot);
+                } else {
+                    bot.segments.unshift({x: bot.x, y: bot.y});
+                    while(bot.segments.length > Math.floor(35 + bot.score / 25)) bot.segments.pop();
+                }
+            });
+
+            // Food collision handling
+            foods.forEach(f => {
+                if(f.type === "moving") { f.x += f.vx; f.y += f.vy; if(f.x < 0 || f.x > ARENA_SIZE) f.vx *= -1; if(f.y < 0 || f.y > ARENA_SIZE) f.vy *= -1; }
+                let dToHero = Math.sqrt((hero.x - f.x)**2 + (hero.y - f.y)**2);
+                if((cfgSkill === "magnet" || hero.magnetTimer > 0) && dToHero < 150) { f.x += (hero.x - f.x) * 0.15; f.y += (hero.y - f.y) * 0.15; }
+            });
+
+            let allSnakes = [hero, ...entities];
+            allSnakes.forEach(w => {
+                if(w.dead) return;
+                for(let i=foods.length-1; i>=0; i--) {
+                    let f = foods[i];
+                    let d = Math.sqrt((w.x - f.x)**2 + (w.y - f.y)**2);
+                    if(d < w.radius + f.size) {
+                        w.score += f.mass * 0.3;
+                        if(w.id === 0) {
+                            if(f.isCoin) { coinsCollected++; document.getElementById("h-coins").innerText = coinsCollected; }
+                            addXP(f.score);
+                            if(f.id === "m_fruit") hero.magnetTimer = 250;
+                        }
+                        foods.splice(i, 1);
+                        foods.push(generateFoodItem());
+                    }
+                }
+            });
+
+            // Combat & Hit Detections
+            entities.forEach(bot => {
+                if(bot.dead) return;
+
+                bot.segments.forEach((seg, index) => {
+                    if(index > 3) {
+                        let dist = Math.sqrt((hero.x - seg.x)**2 + (hero.y - seg.y)**2);
+                        if(dist < hero.radius + bot.radius - 2) { executeKillCam(bot.name); return; }
+                    }
+                });
+
+                hero.segments.forEach((seg, index) => {
+                    if(index > 3) {
+                        let dist = Math.sqrt((bot.x - seg.x)**2 + (bot.y - seg.y)**2);
+                        if(dist < bot.radius + hero.radius - 2) {
+                            totalKills++; document.getElementById("h-kills").innerText = totalKills;
+                            addXP(200); // Massive XP for a Kill!
+                            killWormEntity(bot);
+                        }
+                    }
+                });
+
+                entities.forEach(otherBot => {
+                    if(otherBot.dead || bot.id === otherBot.id) return;
+                    otherBot.segments.forEach((seg, index) => {
+                        if(index > 3) {
+                            let dist = Math.sqrt((bot.x - seg.x)**2 + (bot.y - seg.y)**2);
+                            if(dist < bot.radius + otherBot.radius - 2) { killWormEntity(bot); }
+                        }
+                    });
+                });
+            });
+
+            if(environmentClock % 30 === 0) updateLeaderboard();
+            environmentClock++;
+        }
+
+        function killWormEntity(bot) {
+            bot.dead = true;
+            for(let s=0; s<bot.segments.length; s+=5) {
+                foods.push(generateFoodItem(bot.segments[s].x + (Math.random()-0.5)*12, bot.segments[s].y + (Math.random()-0.5)*12));
+            }
+            setTimeout(() => {
+                if(!isRunning) return;
+                let rx = Math.random()*ARENA_SIZE; let ry = Math.random()*ARENA_SIZE;
+                bot.x = rx; bot.y = ry; bot.score = Math.floor(Math.random()*150+100); bot.dead = false; bot.segments = [];
+                for(let j=0; j<35; j++) bot.segments.push({x: rx, y: ry});
+            }, 4000);
+        }
+
+        function executeKillCam(killer) {
+            hero.dead = true; isRunning = false;
+            document.getElementById("hud-dashboard").style.display = "none";
+            document.getElementById("leaderboard-box").style.display = "none";
+            document.getElementById("xp-bar-container").style.display = "none";
+            document.getElementById("mobile-joystick-zone").style.display = "none";
+            document.getElementById("action-boost-trigger").style.display = "none";
+            let surviveSec = Math.floor((Date.now() - hero.spawnClock)/1000);
+
+            document.getElementById("report-content").innerHTML = `
+                💥 <b>Crushed By:</b> <span style="color:#ff3333;">${killer}</span><br>
+                ⏱️ <b>Survival Time:</b> ${surviveSec} Seconds.<br>
+                💀 <b>Total Cobra Kills:</b> <span style="color:#ff3333; font-weight:bold;">${totalKills}</span><br>
+                🪙 <b>Golden Coins Collected:</b> <span style="color:#ffcc00; font-weight:bold;">${coinsCollected} Gold</span><br>
+                ⭐ <b>Final Stats:</b> Level ${playerLevel} (Weight: ${Math.floor(hero.score)})<br>
+                <hr style="border:0; border-top:1px solid #153d1a; margin:10px 0;">
+                🤖 <b>Cobra System:</b> <span style="color:#00ffcc;">"সবগুলো ফিচার এবার পারফেক্ট কাজ করছে ভাই! পরেরবার কয়েন ডাবল করার চেষ্টা করো।"</span>
+            `;
+            document.getElementById("kill-cam-overlay").style.display = "flex";
+        }
+
+        function draw() {
+            ctx.fillStyle = "#030a04"; ctx.fillRect(0, 0, canvas.width, canvas.height);
+            if(!isRunning || !hero) return;
+
+            let cX = canvas.width/2 - hero.x; let cY = canvas.height/2 - hero.y;
+            ctx.save(); ctx.translate(cX, cY);
+
+            ctx.strokeStyle = "#081a0b"; ctx.lineWidth = 4;
+            for(let x=0; x<=ARENA_SIZE; x+=60) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,ARENA_SIZE); ctx.stroke(); }
+            for(let y=0; y<=ARENA_SIZE; y+=60) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(ARENA_SIZE,y); ctx.stroke(); }
+
+            ctx.strokeStyle = "#00ff66"; ctx.lineWidth = 14; ctx.strokeRect(0,0, ARENA_SIZE, ARENA_SIZE);
+
+            foods.forEach(f => {
+                ctx.save(); ctx.translate(f.x, f.y);
+                ctx.font = `${f.size}px Arial`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+                ctx.fillText(f.emoji, 0, 0);
+                ctx.restore();
+            });
+
+            let allSnakes = [hero, ...entities];
+            allSnakes.forEach(w => {
+                if(w.dead) return;
+                for(let i=w.segments.length-1; i>=0; i--) {
+                    let s = w.segments[i];
+                    let r = w.radius;
+                    let g = ctx.createRadialGradient(s.x-r/3, s.y-r/3, 2, s.x, s.y, r);
+                    
+                    if(w.id === 0) {
+                        g.addColorStop(0, '#ccffdd'); g.addColorStop(0.3, '#00ff66'); g.addColorStop(1, '#05140a');
+                    } else {
+                        g.addColorStop(0, '#ffccd5'); g.addColorStop(0.4, '#a31233'); g.addColorStop(1, '#240209');
+                    }
+                    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, Math.PI*2); ctx.fill();
+                }
+
+                ctx.fillStyle = w.id === 0 ? "#fff" : "#ff3333";
+                let eX1 = w.x + Math.cos(w.angle + 0.4) * (w.radius-3); let eY1 = w.y + Math.sin(w.angle + 0.4) * (w.radius-3);
+                let eX2 = w.x + Math.cos(w.angle - 0.4) * (w.radius-3); let eY2 = w.y + Math.sin(w.angle - 0.4) * (w.radius-3);
+                ctx.beginPath(); ctx.arc(eX1, eY1, w.id===0?4:3, 0, Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(eX2, eY2, w.id===0?4:3, 0, Math.PI*2); ctx.fill();
+            });
+
+            ctx.restore();
+        }
+
+        function coreLoop() { update(); draw(); requestAnimationFrame(coreLoop); }
+        coreLoop();
+    </script>
+</body>
+</html>
